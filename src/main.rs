@@ -1,75 +1,34 @@
-//! SigmaOS-application-crash-reporting — CLI over the persistent reporting store.
+// SPDX-License-Identifier: GPL-3.0-or-later
+//! sigmaos-crash-report — query systemd-coredump reports.
 //!
-//! Commands:
-//!   reporting add <id> <name> [kind] [detail]
-//!   reporting list
-//!   event add <id> <subject> [detail] [timestamp]
-//!   event list
-//!   stats
-//!
-//! Store location: `--store PATH`, `$SIGMAOS_APPLICATION_CRASH_REPORTING_STORE`, else
-//! `$XDG_STATE_HOME/sigmaos/application-crash-reporting.db`.
+//! usage: sigmaos-crash-report <command>
+//!   list [match]         list coredumps (optional journal match)
+//!   info <match>         detailed info for a dump
+//!   dump <match>         raw corefile bytes to stdout
+//!   exe <substr>         crashes for an executable
+//!   summary              aggregate statistics
 
-use std::path::PathBuf;
 use std::process::ExitCode;
-use std::time::{SystemTime, UNIX_EPOCH};
 
-use application_crash_reporting::{ApplicationCrashReporting, Event, Reporting};
+use application_crash_reporting::CrashReporter;
 
 fn fail(msg: impl std::fmt::Display) -> ExitCode {
-    eprintln!("sigmaos-application-crash-reporting: {msg}");
+    eprintln!("sigmaos-crash-report: {msg}");
     ExitCode::FAILURE
 }
 
 fn usage() -> ! {
     eprintln!(
-        "usage: sigmaos-application-crash-reporting [--store PATH] <command>\n\
+        "usage: sigmaos-crash-report <command>\n\
          \n\
          commands:\n\
-         \x20 reporting add <id> <name> [kind] [detail]\n\
-         \x20 reporting list\n\
-         \x20 event add <id> <subject> [detail] [timestamp]\n\
-         \x20 event list\n\
-         \x20 stats"
+         \x20 list [match]\n\
+         \x20 info <match>\n\
+         \x20 dump <match>\n\
+         \x20 exe <substr>\n\
+         \x20 summary"
     );
     std::process::exit(2);
-}
-
-fn store_path(args: &[String]) -> Result<(PathBuf, Vec<String>), ExitCode> {
-    let mut path = std::env::var("SIGMAOS_APPLICATION_CRASH_REPORTING_STORE")
-        .map(PathBuf::from)
-        .ok()
-        .or_else(|| {
-            std::env::var("XDG_STATE_HOME")
-                .ok()
-                .map(|d| PathBuf::from(d).join("sigmaos/application-crash-reporting.db"))
-        })
-        .or_else(|| {
-            std::env::var("HOME").ok().map(|h| {
-                PathBuf::from(h).join(".local/state/sigmaos/application-crash-reporting.db")
-            })
-        })
-        .unwrap_or_else(|| PathBuf::from("application-crash-reporting.db"));
-    let mut rest = Vec::new();
-    let mut it = args.iter();
-    while let Some(a) = it.next() {
-        if a == "--store" {
-            match it.next() {
-                Some(p) => path = PathBuf::from(p),
-                None => return Err(fail("--store requires a path")),
-            }
-        } else {
-            rest.push(a.clone());
-        }
-    }
-    Ok((path, rest))
-}
-
-fn now() -> u64 {
-    SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .map(|d| d.as_secs())
-        .unwrap_or(0)
 }
 
 fn main() -> ExitCode {
@@ -77,88 +36,83 @@ fn main() -> ExitCode {
     if args.iter().any(|a| a == "--help" || a == "-h") {
         usage();
     }
-    let (path, rest) = match store_path(&args) {
-        Ok(v) => v,
-        Err(code) => return code,
+    let reporter = CrashReporter::new();
+    let Some(cmd) = args.first().map(String::as_str) else {
+        usage()
     };
-    let mut store = match ApplicationCrashReporting::load_from(&path) {
-        Ok(s) => s,
-        Err(e) => return fail(format!("cannot load {}: {e}", path.display())),
-    };
-    let (cmd, rest) = match rest.split_first() {
-        Some((c, sub)) => (c.as_str(), sub),
-        None => usage(),
-    };
+    let rest = &args[1..];
 
-    let mut dirty = false;
     match cmd {
-        "reporting" => match rest.first().map(String::as_str) {
-            Some("add") => {
-                let (id, name) = match (rest.get(1), rest.get(2)) {
-                    (Some(i), Some(n)) => (i.clone(), n.clone()),
-                    _ => usage(),
-                };
-                let kind = rest.get(3).cloned().unwrap_or_else(|| "default".into());
-                let detail = rest.get(4).cloned().unwrap_or_default();
-                match store.add_reporting(Reporting {
-                    id,
-                    name,
-                    kind,
-                    detail,
-                }) {
-                    Ok(()) => dirty = true,
-                    Err(e) => return fail(e),
+        "list" => {
+            let res = match rest.first() {
+                Some(m) => reporter.list_matching(m),
+                None => reporter.list(),
+            };
+            match res {
+                Ok(entries) => {
+                    for e in &entries {
+                        println!(
+                            "{}\t{}\t{}\t{}\t{}\t{}",
+                            e.time,
+                            e.pid,
+                            e.signal,
+                            e.exe,
+                            e.size,
+                            if e.has_corefile() { "core" } else { "missing" }
+                        );
+                    }
+                    ExitCode::SUCCESS
                 }
+                Err(e) => fail(e),
             }
-            Some("list") => {
-                for it in store.reportings() {
-                    println!("{}\t{}\t{}\t{}", it.id, it.name, it.kind, it.detail);
-                }
-            }
-            _ => usage(),
-        },
-        "event" => match rest.first().map(String::as_str) {
-            Some("add") => {
-                let (id, subject) = match (rest.get(1), rest.get(2)) {
-                    (Some(i), Some(s)) => (i.clone(), s.clone()),
-                    _ => usage(),
-                };
-                let detail = rest.get(3).cloned().unwrap_or_default();
-                let timestamp = match rest.get(4) {
-                    Some(t) => match t.parse::<u64>() {
-                        Ok(v) => v,
-                        Err(_) => return fail(format!("invalid timestamp: {t}")),
-                    },
-                    None => now(),
-                };
-                match store.add_event(Event {
-                    id,
-                    subject,
-                    detail,
-                    timestamp,
-                }) {
-                    Ok(()) => dirty = true,
-                    Err(e) => return fail(e),
-                }
-            }
-            Some("list") => {
-                for e in store.events() {
-                    println!("{}\t{}\t{}\t{}", e.id, e.subject, e.timestamp, e.detail);
-                }
-            }
-            _ => usage(),
-        },
-        "stats" => {
-            println!("reportings: {}", store.reporting_count());
-            println!("events: {}", store.event_count());
         }
+        "info" => match rest.first() {
+            Some(m) => match reporter.info(m) {
+                Ok(t) => {
+                    print!("{t}");
+                    ExitCode::SUCCESS
+                }
+                Err(e) => fail(e),
+            },
+            None => usage(),
+        },
+        "dump" => match rest.first() {
+            Some(m) => match reporter.dump(m) {
+                Ok(bytes) => {
+                    use std::io::Write;
+                    let _ = std::io::stdout().write_all(&bytes);
+                    ExitCode::SUCCESS
+                }
+                Err(e) => fail(e),
+            },
+            None => usage(),
+        },
+        "exe" => {
+            let Some(substr) = rest.first() else { usage() };
+            match reporter.crashes_for_exe(substr) {
+                Ok(entries) => {
+                    for e in &entries {
+                        println!("{}\t{}\t{}\t{}", e.time, e.pid, e.signal, e.exe);
+                    }
+                    ExitCode::SUCCESS
+                }
+                Err(e) => fail(e),
+            }
+        }
+        "summary" => match reporter.summary() {
+            Ok(s) => {
+                println!("total: {}", s.total);
+                println!("unique executables: {}", s.unique_exes);
+                if let Some(t) = &s.most_recent {
+                    println!("most recent: {t}");
+                }
+                for (sig, n) in &s.by_signal {
+                    println!("{sig}: {n}");
+                }
+                ExitCode::SUCCESS
+            }
+            Err(e) => fail(e),
+        },
         _ => usage(),
     }
-
-    if dirty {
-        if let Err(e) = store.save_to(&path) {
-            return fail(format!("cannot save {}: {e}", path.display()));
-        }
-    }
-    ExitCode::SUCCESS
 }
