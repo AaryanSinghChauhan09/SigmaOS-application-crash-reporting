@@ -1,6 +1,6 @@
 ---
 name: sigmaos-application-crash-reporting-maintenance
-description: Maintain SigmaOS-application-crash-reporting (system): Application Crash Reporting
+description: "Maintain SigmaOS-application-crash-reporting (system): Application Crash Reporting"
 ---
 
 # SigmaOS-application-crash-reporting Maintenance & Parity Skill
