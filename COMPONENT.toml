@@ -7,7 +7,7 @@ description = "Application Crash Reporting"
 upstream = []
 
 [contract]
-provides = ["component"]
+provides = ["sigmaos-application-crash-reporting"]
 depends_on = []
 
 [maturity]
