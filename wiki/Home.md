@@ -4,7 +4,7 @@ Application Crash Reporting
 
 ## Overview
 
-`SigmaOS-application-crash-reporting` is a SigmaOS component repository. It follows the fleet-wide
+`SigmaOS-application-crash-reporting` — Application Crash Reporting. It follows the fleet-wide
 engineering principles: single responsibility, fail-fast errors, secure
 defaults, AAA-tested code, and SigmaOS identity only.
 
