@@ -4,7 +4,7 @@
 
 ## 1. Current Working Status
 
-- **Description:** Application Crash Reporting
+- **Description:** Crash/coredump reporting via `coredumpctl` (systemd-coredump).
 - **Working State:** **Implemented & Tested**
 - **Component Metadata:** Name `SigmaOS-application-crash-reporting` · Version `0.1.0` · Kind `deployment` · Category `Deployment`
 - **Declared Maturity:** `Implemented` | **Active Registry (`COMPONENTS-ACTIVE.toml`):** No

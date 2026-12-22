@@ -7,7 +7,7 @@ state. Regenerate rather than hand-editing; per-repo truth lives in
 ## Current working status
 
 - **Component:** SigmaOS-application-crash-reporting
-- **Description:** Application Crash Reporting
+- **Description:** Crash/coredump reporting via `coredumpctl` (systemd-coredump).
 - **Implementation:** Rust — 3 source file(s), ~401 LOC + 1 shell script(s), ~77 LOC
 - **Language:** rust · **Maturity:** Implemented
 - **Tests:** `tests/` present · **CI workflows:** 3

@@ -1,10 +1,10 @@
 # SigmaOS-application-crash-reporting
 
-Application Crash Reporting
+Crash/coredump reporting via `coredumpctl` (systemd-coredump).
 
 ## Overview
 
-`SigmaOS-application-crash-reporting` — Application Crash Reporting. It follows the fleet-wide
+`SigmaOS-application-crash-reporting` — Crash/coredump reporting via `coredumpctl` (systemd-coredump).. It follows the fleet-wide
 engineering principles: single responsibility, fail-fast errors, secure
 defaults, AAA-tested code, and SigmaOS identity only.
 

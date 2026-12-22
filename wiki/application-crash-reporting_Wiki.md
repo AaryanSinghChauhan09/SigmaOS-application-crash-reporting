@@ -1,6 +1,6 @@
 # SigmaOS-application-crash-reporting Component Wiki
 
-Application Crash Reporting
+Crash/coredump reporting via `coredumpctl` (systemd-coredump).
 
 ## Component contract
 

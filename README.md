@@ -1,6 +1,6 @@
 # SigmaOS-application-crash-reporting
 
-- **Description:** Application Crash Reporting
+- **Description:** Crash/coredump reporting via `coredumpctl` (systemd-coredump).
 - **Language:** rust · **Maturity:** Implemented
 - **Implementation:** Rust crate — 2 source file(s), ~391 non-empty LOC
 - **Tests:** `tests/` present

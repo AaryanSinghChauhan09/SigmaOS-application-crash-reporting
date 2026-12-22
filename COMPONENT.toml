@@ -3,7 +3,7 @@ name = "SigmaOS-application-crash-reporting"
 tier = 2
 stability = "beta"
 language = "rust"
-description = "Application Crash Reporting"
+description = "Crash/coredump reporting via `coredumpctl` (systemd-coredump)."
 upstream = []
 
 [contract]
