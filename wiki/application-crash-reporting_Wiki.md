@@ -4,7 +4,7 @@ Application Crash Reporting
 
 ## Component contract
 
-- **Provides:** component
+- **Provides:** `sigmaos-application-crash-reporting`
 - **Maturity:** Implemented
 - **Language:** rust
 
